@@ -1,8 +1,9 @@
 from flask import Flask, request, Response
 from flask_socketio import SocketIO
 from flask_cors import CORS
-from receive import create_inlets_ECG, create_inlets_EEG
+from receive import create_inlet_diting, create_inlets_ECG, create_inlets_EEG
 import json
+import os
 import numpy as np
 from numpy import nan
 import time
@@ -60,6 +61,9 @@ EEG_stream = {
     "cognitiveLoad": 1,
     "vigilance": 1,
 }
+EEG_BASE_LENGTH = sum(EEG_stream.values())
+EEG_STABILITY_FIELDS = ("mean", "variance", "value", "coordinates")
+EEG_WITH_STABILITY_LENGTH = EEG_BASE_LENGTH + sum(others_stream[key] for key in EEG_STABILITY_FIELDS)
 
 
 @app.route("/")
@@ -103,6 +107,21 @@ def send_EEG_data():
             json_data = parse_EEG_data(sample)
             socketio.emit("data", json_data)
             print(f"EEG data sent at: {datetime.now().isoformat(sep=' ', timespec='milliseconds')}", flush=True)
+
+
+def send_diting_EEG_data():
+    inlet = create_inlet_diting()
+    print("[Diting Brain 8ch] Connected to EEG_process_Diting8", flush=True)
+    while True:
+        sample, _ = inlet.pull_sample(timeout=1.0)
+        if sample is None:
+            continue
+        if len(sample) != EEG_WITH_STABILITY_LENGTH:
+            app.logger.warning("Ignoring Diting EEG sample with %d values", len(sample))
+            continue
+        if not disconnected:
+            socketio.emit("data", parse_diting_EEG_data(sample))
+            print(f"[Diting Brain 8ch] EEG data sent at: {datetime.now().isoformat(sep=' ', timespec='milliseconds')}", flush=True)
 
 
 def send_other_data():
@@ -170,6 +189,21 @@ def parse_EEG_data(data):
         else:
             json_data[field] = data[offset:offset + length]
 
+        offset += length
+
+    return json.dumps(json_data)
+
+
+def parse_diting_EEG_data(data):
+    json_data = json.loads(parse_EEG_data(data[:EEG_BASE_LENGTH]))
+    json_data["device"] = "diting8"
+    offset = EEG_BASE_LENGTH
+    for field in EEG_STABILITY_FIELDS:
+        length = others_stream[field]
+        if field == "coordinates":
+            json_data[field] = np.asarray(data[offset:offset + length]).reshape(-1, 2).tolist()
+        else:
+            json_data[field] = data[offset]
         offset += length
 
     return json.dumps(json_data)
@@ -252,8 +286,11 @@ if __name__ == '__main__':
     t = threading.Thread(target=detect)
     t.daemon = True
     t.start()
-    socketio.start_background_task(send_EEG_data)
-    socketio.start_background_task(send_other_data)
+    if os.environ.get("PPCRDS_EEG_DEVICE") == "diting8":
+        socketio.start_background_task(send_diting_EEG_data)
+    else:
+        socketio.start_background_task(send_EEG_data)
+        socketio.start_background_task(send_other_data)
     # Electron starts the receiver with pipes, so the bundled server has no TTY.
     socketio.run(app, host='0.0.0.0', port=8000, allow_unsafe_werkzeug=True)
     vs.stop()

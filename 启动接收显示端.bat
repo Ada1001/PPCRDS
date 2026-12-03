@@ -1,5 +1,6 @@
 @echo off
 setlocal
+if /i "%~1"=="--diting8" set "PPCRDS_EEG_DEVICE=diting8"
 
 set "NODE_RUNTIME=%~dp0.node-runtime"
 if not exist "%NODE_RUNTIME%\node.exe" goto missing_node

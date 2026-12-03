@@ -1,5 +1,10 @@
 import time
-from pylsl import StreamInlet, resolve_stream
+from pylsl import StreamInlet, resolve_bypred, resolve_stream
+
+
+def create_inlet_diting():
+    streams = resolve_bypred("type='EEG_process_Diting8' and source_id='ppcrds-diting-eeg8'")
+    return StreamInlet(streams[0])
 
 
 # 创建接收端流的函数 

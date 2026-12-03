@@ -33,6 +33,7 @@ __pycache__/
 # Local archives and test artifacts
 /GJJ/
 /脑电转发说明/
+/eeg_forwarder/脑电转发说明/
 /资料归档/
 /.qa-*/
 /ppcrds-migration-*/
