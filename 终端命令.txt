@@ -1,0 +1,14 @@
+在 PPCRDS 项目文件夹中打开 PowerShell。
+
+检查 Python 依赖和 MediaPipe 模型：
+    .\启动Python后端.ps1 -Check
+
+单独启动 Python 后端：
+    .\启动Python后端.ps1
+
+用项目自带的 Node.js 启动 Electron 前端和后端（先关闭手动启动的后端）：
+    .\接收数据显示端.bat
+
+迁移时复制整个项目文件夹，保留 .node-runtime、node_modules、.python-runtime 和 .venv。
+
+新电脑首次安装步骤见《环境配置与启动说明.md》。
