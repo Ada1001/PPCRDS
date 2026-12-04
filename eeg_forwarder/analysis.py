@@ -5,8 +5,8 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 from matplotlib.patches import Circle
 
+from emotion import ELECTRODES, EmotionModel, SAMPLE_RATE
 
-ELECTRODES = ("POz", "T8", "T7", "F8", "F4", "F3", "F7", "Fz")
 # Approximate top-down 10–20 positions, with the nose at the top of the map.
 POSITIONS = dict(zip(ELECTRODES, (
     (0.00, -0.74), (0.93, 0.00), (-0.93, 0.00), (0.77, 0.52),
@@ -22,13 +22,14 @@ MAP_LOG_POWER_SCALE_FLOOR = 0.20
 
 class EegAnalysis:
     def __init__(self, sample_rate, electrodes):
+        if sample_rate != SAMPLE_RATE:
+            raise ValueError(f"The emotion model requires {SAMPLE_RATE} Hz EEG")
         self.window_size = 3 * sample_rate
         self.segment_size = sample_rate
         self.taper = np.hanning(sample_rate)
         frequencies = np.fft.rfftfreq(sample_rate, 1 / sample_rate)
         self.bands = [(frequencies >= low) & (frequencies < high) for low, high in BANDS]
-        self.left = [electrodes.index(name) for name in ("F3", "F7")]
-        self.right = [electrodes.index(name) for name in ("F4", "F8")]
+        self.emotion_model = EmotionModel(electrodes)
         self.topography = ScalpMap(electrodes)
 
     def calculate(self, samples):
@@ -59,22 +60,7 @@ class EegAnalysis:
         fatigue = min(3, int(4 * theta / total))
         vigilance = alpha / max(alpha + theta, EPSILON)
 
-        # EEG-derived demo weights in PPCRDS order: calm, disgust, fear, anger, sadness.
-        alpha_asymmetry = np.log((band_power[1, self.right].mean() + EPSILON)
-                                 / (band_power[1, self.left].mean() + EPSILON))
-        asymmetry = np.tanh(alpha_asymmetry)
-        theta_fraction, alpha_fraction, beta_fraction = (theta / total, alpha / total, beta / total)
-        scores = np.array([
-            2 * alpha_fraction,
-            beta_fraction + 0.3 * abs(asymmetry),
-            1.5 * beta_fraction - 0.4 * asymmetry,
-            1.5 * beta_fraction + 0.4 * asymmetry,
-            1.5 * theta_fraction,
-        ])
-        emotion = np.exp(scores - scores.max())
-        emotion /= emotion.sum()
-
-        return emotion, fatigue, vigilance
+        return self.emotion_model.predict(samples), fatigue, vigilance
 
 
 def stability_features(samples):

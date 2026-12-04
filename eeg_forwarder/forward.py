@@ -146,6 +146,7 @@ def main():
             return 1
         forwarder = DitingForwarder(electrodes)
         log.info("CH1–CH8: %s; %d Hz", " ".join(electrodes), DITING_SAMPLE_RATE_HZ)
+        log.info("Emotion: using the trained eight-channel SVM")
         if args.input:
             publish_at_sample_rate(capture_samples(args.input), forwarder, stop)
             if not forwarder.sent:
